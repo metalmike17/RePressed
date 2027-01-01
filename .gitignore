@@ -7,3 +7,7 @@ __pycache__/
 *.flac
 *.m4a
 dist/
+android/.gradle/
+android/**/build/
+shots/
+*.keystore

@@ -309,7 +309,7 @@ if (process.argv.includes('--open')) setInterval(() => {
   else if (Date.now() - lastSeen > 5 * 60e3) process.exit(0);
 }, 10e3);
 
-const link = createLink(ROOT, PORT + 1); process.on('exit', link.stop);
+const link = createLink(ROOT, +process.env.PHONE_PORT || PORT + 1, path.join(DATA, 'phone-code')); process.on('exit', link.stop);
 http.createServer(async (req, res) => {
   try {
     const host = req.headers.host, origin = req.headers.origin;

@@ -1,12 +1,12 @@
 import { handle, press, TURN } from './platter.js';
-const $ = id => document.getElementById(id); let ws = null, s = null, at = 0, tries = 0;
+const $ = id => document.getElementById(id); let ws = null, s = null, at = 0, tries = 0; const app = /RePressedScratch/.test(navigator.userAgent); if (app) $('mFull').hidden = true; // the app is always full screen
 const send = (t, o) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t, d: s?.hand || 0, ...o })); }, buzz = n => navigator.vibrate?.(n);
 const show = (t, p, retry) => { $('msg').hidden = !t; $('msgT').textContent = t || ''; $('msgP').textContent = p || ''; $('retry').hidden = !retry; };
 function connect() {
   const key = location.hash.slice(1); if (!key) return show('Scan the code again', 'Open the camera and scan the code in RePressed on your computer.');
   let opened = false; const w = ws = new WebSocket(`ws://${location.host}/link?k=${encodeURIComponent(key)}`); w.onopen = () => { opened = true; tries = 0; show(); };
   w.onmessage = e => { s = JSON.parse(e.data); at = performance.now(); draw(); drawStage(); };
-  w.onclose = () => { if (ws !== w) return; if (opened || tries < 3) { tries++; show('Reconnecting', 'Keep the turntables open on your computer.'); setTimeout(connect, 900); } else show('Not connected', 'Open the turntables in RePressed, press “Use your phone”, and scan the new code.', true); };
+  w.onclose = () => { if (ws !== w) return; if (opened || tries < 3) { tries++; show('Reconnecting', 'Keep the turntables open on your computer.'); setTimeout(connect, 900); } else if (app) location.href = 'repressed://find'; else show('Not connected', 'Open the turntables in RePressed, press “Use your phone”, and scan the new code.', true); };
 }
 $('retry').onclick = () => { tries = 0; show('Connecting'); connect(); };
 // Leaving the page lets go of everything; coming back links up again.

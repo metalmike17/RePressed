@@ -1,7 +1,7 @@
 // Lets a phone on the same network work the turntables. Nothing listens on the network until
 // the decks ask for it, only the phone page is served there, and control needs the secret in
 // the QR code. The phone sends finger movements; sound and songs never leave the computer.
-import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import http from 'node:http'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 // ---------- a small WebSocket server ----------
 export function accept(req, socket, head, onText, onClose, max = 4096) {
@@ -51,13 +51,19 @@ function places() { // a phone sharing its connection over USB, and the home net
   if (process.platform === 'win32') return all.sort((a, b) => /^wi-?fi/i.test(b.name) - /^wi-?fi/i.test(a.name)).slice(0, 3).map(a => ({ ...a, kind: a.name })); // Windows does not say which one is a phone
   const cable = all.find(usb), home = all.filter(a => !usb(a)).sort((a, b) => /^wl/.test(a.name) - /^wl/.test(b.name))[0]; return [cable && { kind: 'USB cable', ...cable }, home && { kind: 'Wi-Fi', ...home }].filter(Boolean);
 }
-export function createLink(root, port) {
-  const secret = randomBytes(12).toString('base64url'), phones = new Map(); let desk = null, next = 1;
+// The pairing code is kept in `file`, so a phone that was paired once can find its way back. "Disconnect phones" makes a new one.
+export function createLink(root, port, file) {
+  let secret; const renew = () => { secret = randomBytes(12).toString('base64url'); if (file) try { fs.writeFileSync(file, secret, { mode: 0o600 }); } catch {} };
+  try { const s = fs.readFileSync(file, 'utf8').trim(); if (/^[\w-]{16}$/.test(s)) secret = s; } catch {} if (!secret) renew();
+  const phones = new Map(); let desk = null, next = 1;
   const toDesk = m => desk?.send(JSON.stringify(m)), good = k => { const a = Buffer.from(String(k || '')), b = Buffer.from(secret); return a.length === b.length && timingSafeEqual(a, b); };
   const servers = new Map(); // one per address
   const stop = () => { for (const p of [...phones.values()]) p.close(); phones.clear(); for (const s of servers.values()) { s.close(); s.closeAllConnections(); } servers.clear(); };
   function listen(where) {
-    const s = http.createServer((req, res) => { const f = req.method === 'GET' && SERVED[req.url.split('?')[0]]; if (!f) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': f[1], 'cache-control': 'no-cache', 'referrer-policy': 'no-referrer' }); fs.createReadStream(path.join(root, f[0])).pipe(res); });
+    const s = http.createServer((req, res) => { 
+      const ask = req.method === 'GET' && /^\/hello\?n=([\w-]{16,64})$/.exec(req.url); // proves to the phone app that this is its computer, without either side saying the code out loud
+      if (ask) { const o = createHmac('sha256', secret).update('repressed:' + ask[1]).digest('base64url'); res.writeHead(200, { 'content-type': 'text/plain', 'content-length': o.length, connection: 'close' }); return res.end(o); }
+      const f = req.method === 'GET' && SERVED[req.url.split('?')[0]]; if (!f) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': f[1], 'cache-control': 'no-cache', 'referrer-policy': 'no-referrer' }); fs.createReadStream(path.join(root, f[0])).pipe(res); });
     s.on('upgrade', (req, socket, head) => {
       socket.on('error', () => {}); let u; try { u = new URL(req.url, 'http://x'); } catch { return socket.destroy(); } if (u.pathname !== '/link' || !good(u.searchParams.get('k')) || phones.size >= 4) return socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
       const id = next++, p = accept(req, socket, head, t => { let m; try { m = JSON.parse(t); } catch { return; } if (m && typeof m === 'object' && !Array.isArray(m)) toDesk({ from: id, m }); }, () => { phones.delete(id); toDesk({ gone: id, phones: phones.size }); });
@@ -73,7 +79,7 @@ export function createLink(root, port) {
   }
   return {
     attach(req, socket, head) { // the decks page on this computer
-      const me = accept(req, socket, head, async t => { let m; try { m = JSON.parse(t); } catch { return; } if (desk !== me) return; if (m.phone === true) { try { toDesk({ links: await start(), phones: phones.size }); } catch (e) { toDesk({ linkError: e.code === 'EADDRINUSE' ? 'Another program is using the phone port' : e.message }); } } else if (m.phone === false) { stop(); toDesk({ phones: 0 }); } else if (m.state) { const s = JSON.stringify(m.state); for (const p of phones.values()) p.send(s); } }, () => { if (desk === me) { desk = null; stop(); } }, 65536);
+      const me = accept(req, socket, head, async t => { let m; try { m = JSON.parse(t); } catch { return; } if (desk !== me) return; if (m.phone === true) { try { toDesk({ links: await start(), phones: phones.size }); } catch (e) { toDesk({ linkError: e.code === 'EADDRINUSE' ? 'Another program is using the phone port' : e.message }); } } else if (m.phone === false) { stop(); if (m.forget) renew(); toDesk({ phones: 0 }); } else if (m.state) { const s = JSON.stringify(m.state); for (const p of phones.values()) p.send(s); } }, () => { if (desk === me) { desk = null; stop(); } }, 65536);
       if (me) { const old = desk; desk = me; old?.close(); }
     }, stop,
   };

@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+def v = (System.getenv('APP_VERSION') ?: '0.0.1').tokenize('.')*.toInteger()
+android {
+    namespace = 'io.github.metalmike17.scratch'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'io.github.metalmike17.scratch'
+        minSdk = 26
+        targetSdk = 36
+        versionName = v.join('.')
+        versionCode = v[0] * 10000 + v[1] * 100 + v[2]
+    }
+    signingConfigs {
+        release { // the key lives outside the repository; without it the release build is left unsigned
+            if (System.getenv('KEYSTORE_FILE')) {
+                storeFile = file(System.getenv('KEYSTORE_FILE'))
+                storePassword = System.getenv('KEYSTORE_PASSWORD')
+                keyAlias = 'repressed'
+                keyPassword = System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes { release { if (System.getenv('KEYSTORE_FILE')) signingConfig = signingConfigs.release } }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'androidx.activity:activity:1.10.1'
+    implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+}
