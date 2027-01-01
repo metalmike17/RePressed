@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0d0c0b"><title>RePressed turntable</title><link rel="icon" href="/icon.svg">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;background:#0d0c0b;color:#f4eee7;font:15px/1.3 system-ui,sans-serif}
+button{font:inherit;color:inherit;background:#26221f;border:1px solid #3b352f;border-radius:10px;padding:0 10px;min-height:44px;touch-action:none}
+button[aria-pressed=true]{background:#ff6a1f;border-color:#ff8f50;color:#1c0b02;font-weight:700}
+#all{height:100dvh;display:grid;gap:8px;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));grid-template:auto minmax(0,1fr) auto auto / minmax(0,1fr)}
+.row{display:flex;gap:6px}.row>*{flex:1;min-width:0}#top{align-items:center}#top button{padding:0 4px;white-space:nowrap;font-size:14px}
+#disc,.disc{will-change:transform}#well{position:relative;display:grid;place-items:center;min-height:0;container-type:size}
+#rec{width:min(100cqw,100cqh);aspect-ratio:1;border-radius:50%;position:relative;touch-action:none;background:#1a1715;box-shadow:0 0 0 2px #3b352f,0 10px 30px #000}
+#rec.held{box-shadow:0 0 0 3px #ff6a1f,0 0 40px rgba(255,106,31,.45)}
+#disc,#shine{position:absolute;inset:2.5%;border-radius:50%;pointer-events:none}
+#disc{background:radial-gradient(circle,#0d0c0b 0 1.6%,transparent 2%),radial-gradient(circle,#ff6a1f 0 22%,transparent 22.4%),repeating-radial-gradient(circle,#191614 0 2px,#0b0a09 2px 4px)}
+#disc::after{content:"";position:absolute;left:49%;top:1%;width:2%;height:31%;background:#fff;border-radius:2px;opacity:.9}
+#shine{background:conic-gradient(from 20deg,transparent,rgba(255,240,225,.2) 8%,transparent 18% 50%,rgba(255,240,225,.2) 58%,transparent 68%)}
+#name{position:absolute;left:0;top:0;color:#c4b9ad;font-weight:600;pointer-events:none}
+#x{height:58px;position:relative;border-radius:10px;background:#060505;border:1px solid #3b352f;touch-action:none}#x::before{content:"";position:absolute;left:26px;right:26px;top:50%;height:3px;background:#4a433c}
+#x i{position:absolute;top:5px;bottom:5px;width:44px;margin-left:-22px;border-radius:7px;background:linear-gradient(90deg,#8f9298,#4c4f55 46%,#ff6a1f 46% 54%,#4c4f55 54%,#8f9298);box-shadow:0 3px 9px #000}
+#pads{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#pads button{min-height:62px;font-size:13.5px;font-weight:650;padding:2px}.hit,#cut.hit,#pads button.hit{background:#ffb27c;border-color:#ffd9bd;color:#1c0b02}
+#cut{background:#3a1d10;border-color:#ff6a1f;font-weight:700}
+#bottom{display:grid;gap:8px}#job.live{background:#c81e1e;border-color:#ff7a7a;color:#fff}
+#msg{position:fixed;inset:0;background:#0d0c0b;display:grid;place-content:center;text-align:center;padding:30px;gap:14px;z-index:5}#msg h1{font-size:24px;margin:0}#msg p{margin:0;color:#c4b9ad}#msg button{background:#ff6a1f;color:#1c0b02;font-weight:700}
+.disc,.shine{position:absolute;inset:2.5%;border-radius:50%;pointer-events:none}.disc{background:radial-gradient(circle,#0d0c0b 0 1.6%,transparent 2%),radial-gradient(circle,#ff6a1f 0 22%,transparent 22.4%),repeating-radial-gradient(circle,#191614 0 2px,#0b0a09 2px 4px)}.disc::after{content:"";position:absolute;left:49%;top:1%;width:2%;height:31%;background:#fff;border-radius:2px;opacity:.9}.shine{background:conic-gradient(from 20deg,transparent,rgba(255,240,225,.2) 8%,transparent 18% 50%,rgba(255,240,225,.2) 58%,transparent 68%)}
+#side{display:grid;gap:8px;grid-row:3/5}#well{grid-row:2}#kit{display:grid;gap:8px}
+#stage{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(196px,.6fr) minmax(0,1fr);gap:8px;padding:6px max(6px,env(safe-area-inset-right)) 6px max(6px,env(safe-area-inset-left))}
+.deck{position:relative;display:grid;place-items:center;container-type:size;touch-action:none;min-width:0}.pl{width:min(100cqw,100cqh);aspect-ratio:1;border-radius:50%;position:relative;pointer-events:none;box-shadow:0 0 0 2px #3b352f,0 8px 24px #000;background:#1a1715}.deck.held .pl{box-shadow:0 0 0 3px #ff6a1f,0 0 36px rgba(255,106,31,.5)}.deck:last-of-type .disc{background:radial-gradient(circle,#0d0c0b 0 1.6%,transparent 2%),radial-gradient(circle,#f2dfc8 0 22%,transparent 22.4%),repeating-radial-gradient(circle,#191614 0 2px,#0b0a09 2px 4px)}
+.deck>span{position:absolute;bottom:0;font-size:13px;font-weight:650;color:#c4b9ad;pointer-events:none}#k0>span{left:0}#k1>span{right:0}
+#mix{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:6px;min-width:0;border-radius:12px;padding:6px;background:linear-gradient(#35383d,#1b1c21);box-shadow:inset 0 1px #55585f}#mix button{min-height:36px;padding:0 2px;font-size:13px;white-space:nowrap}
+#desk{position:relative;touch-action:none;border-radius:9px;background:#0a0908;border:1px solid #3b352f;overflow:hidden}.vol{position:absolute;top:12px;bottom:74px;width:4px;background:#3a352f;border-radius:2px}#v0{left:24%}#v1{right:24%}.vol i{position:absolute;left:-17px;width:38px;height:20px;margin-top:-10px;border-radius:4px;background:linear-gradient(#9a9da3,#55585f 42%,#ff6a1f 42% 58%,#3a3c42 58%)}
+#cf{position:absolute;left:26px;right:26px;bottom:32px;height:4px;background:#3a352f;border-radius:2px}#cf i{position:absolute;top:-23px;width:34px;height:50px;margin-left:-17px;border-radius:6px;background:linear-gradient(90deg,#9a9da3,#4c4f55 44%,#ff6a1f 44% 56%,#4c4f55 56%,#8f9298);box-shadow:0 3px 9px #000}#desk.x #cf i,#desk.v0 #v0 i,#desk.v1 #v1 i{box-shadow:0 0 0 2px #ffb27c,0 0 18px #ff6a1f}
+#kitBox{display:grid;min-height:0}#kitBox #kit{grid-template-rows:minmax(0,1fr) auto;min-height:0}#kitBox #pads button{min-height:0;padding:0 3px;font-size:13px}#kitBox #bottom button{min-height:40px;padding:0 3px;font-size:13px}#kitBox #bottom{gap:6px}
+#mLive.live{background:#c81e1e;border-color:#ff7a7a;color:#fff}
+@media(orientation:landscape){#all{display:none}}@media(orientation:portrait){#stage{display:none}}
+</style></head><body>
+<div id="all"><div id="top" class="row"><button id="d0" aria-pressed="true">Left</button><button id="d1" aria-pressed="false">Right</button><button id="motor" aria-pressed="false">Start</button><button id="job">Record</button><button id="play" hidden>Play</button><button id="layer" hidden>Layer</button></div>
+<div id="well"><div id="rec" role="img" aria-label="Record. Slide to scratch, tap for a stab."><div id="disc"></div><div id="shine"></div></div><span id="name"></span></div>
+<div id="side"><div class="row" style="align-items:stretch"><div id="x" style="flex:3" role="slider" aria-label="Crossfader" aria-valuemin="0" aria-valuemax="100"><i></i></div><button id="lock" aria-pressed="false">Lock</button><button id="cut">Cut</button></div>
+<div id="kit"><div id="pads"></div><div id="bottom"><div class="row"><button data-m="scratch">Scratch</button><button data-m="drum">Drums</button><button data-m="hook">Hooks</button><button data-m="cue">Cues</button></div><div class="row"><button data-f="echo">Echo</button><button data-f="flanger">Flange</button><button data-f="stutter">Stutter</button><button data-f="brake">Brake</button></div></div></div></div></div>
+<div id="stage"><section class="deck" id="k0" aria-label="Left record. Tap for a stab, hold to stop it, slide to scratch."><div class="pl"><div class="disc"></div><div class="shine"></div></div><span></span></section>
+<div id="mix"><div class="row"><button id="m0">Start</button><button id="mBoth">Both</button><button id="m1">Start</button></div>
+<div id="desk" role="group" aria-label="Mixer. Slide sideways for the crossfader, up or down for volume."><div class="vol" id="v0"><i></i></div><div class="vol" id="v1"><i></i></div><div id="cf"><i></i></div></div>
+<div class="row"><button id="mLive">Record</button><button id="mPlay">Play</button><button id="mLayer">Layer</button></div><div class="row"><button id="mPads" aria-pressed="false">Pads</button><button id="mLock" aria-pressed="false">Lock</button><button id="mCut">Cut</button><button id="mFull">Full</button></div></div>
+<section class="deck" id="k1" aria-label="Right record. Tap for a stab, hold to stop it, slide to scratch."><div class="pl"><div class="disc"></div><div class="shine"></div></div><span></span></section></div>
+<div id="msg"><h1 id="msgT">Connecting</h1><p id="msgP">Reaching the turntables on your computer.</p><button id="retry" hidden>Try again</button></div>
+<script type="module" src="/phone.js"></script></body></html>

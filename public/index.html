@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RePressed</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="decks.css"></head>
+<body data-compare="mast">
+
+<header>
+  <img src="icon.svg" alt="">
+  <button id="home" hidden>Albums</button>
+  <h1>RePressed</h1>
+  <input id="album" aria-label="Album name" value="" placeholder="Album name" hidden>
+  <span id="status" role="status"></span>
+  <span id="saved" role="status"></span>
+  <div id="exportbox" hidden>
+    <select id="format" aria-label="Export format"><option value="flac24">FLAC 24-bit</option><option value="wav24">WAV 24-bit</option><option value="flac16">FLAC 16-bit (CD)</option><option value="mp3">MP3 320k</option></select>
+    <button id="export" class="primary">Export album</button>
+  </div>
+</header>
+<main id="empty">
+  <div id="drop"><div class="disc"></div><h2>Drop an album here</h2><p>A folder or a set of songs: FLAC, WAV, ALAC, MP3, AAC, Ogg and more.</p>
+  <div><button id="pickdir" class="primary">Choose a folder</button> <button id="pickfiles">Choose files</button></div></div>
+  <section id="recent" hidden><h2>Your albums</h2><ul id="shelf"></ul></section>
+</main>
+<input type="file" id="dir" webkitdirectory multiple hidden><input type="file" id="files" multiple hidden accept="audio/*,.flac,.m4a,.opus,.aiff,.aif,.wv,.ape">
+<main id="desk" hidden>
+  <section id="list" aria-label="Tracks"><ol id="tracks"></ol><button id="add">Add songs</button> <button id="splitOpen" hidden>Split into songs</button></section>
+  <section id="work">
+    <div class="screen">
+      <div id="cover" class="disc"></div>
+      <div id="tune"><div id="now"><strong id="title"></strong><span id="info"></span></div>
+        <div class="box wave"><canvas id="wave" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0"></canvas></div></div>
+      <div class="box spec"><canvas id="spec" aria-label="Live spectrum and tone curve" role="img"></canvas></div>
+    </div>
+    <div id="transport">
+      <button id="play" class="primary">Play</button><span id="time">0:00 / 0:00</span>
+      <div class="seg" role="group" aria-label="Compare"><button id="orig" aria-pressed="false">Original</button><button id="mast" aria-pressed="true">Mastered</button></div>
+      <button id="decksOpen" hidden title="Two decks and a scratch mixer for the isolated vocals">Turntables</button><span id="hint"></span>
+    </div>
+    <div id="rack"><em></em><em></em><em></em><em></em>
+      <div id="plate" aria-hidden="true"><b>RE</b><span>PRESSED</span></div>
+      <div id="upper">
+        <div class="side"><label class="lamp"><input type="checkbox" id="match" checked><span>Equal loudness</span></label><div class="ctl " data-k="warmth"></div></div>
+        <div id="hero"><div id="lcd"><span>LUFS: <b id="mL">–</b></span><span>LIMIT: <b id="mG">–</b></span></div><div class="ctl big" data-k="lufs"></div></div>
+        <div class="side"><div class="ctl " data-k="ceiling"></div><div class="out"><canvas id="led" role="img" aria-label="Left and right output level"></canvas><span>Output</span><b id="mP">–</b></div></div>
+      </div>
+      <div id="tabs" role="group" aria-label="Panel"><button data-tab="M">Mastering</button><button data-tab="R">Clean up</button><button data-tab="X">Stem mixer</button><button data-tab="V">Vocal booth</button><button data-tab="F">Vocal effects</button></div>
+      <div id="lower">
+        <section><h2>Compression</h2><div><div class="ctl " data-k="glue"></div><canvas id="gr" role="img" aria-label="Compression amount"></canvas></div></section>
+        <section><h2>EQ</h2><div><div class="ctl " data-k="bass"></div><div class="ctl " data-k="lowmid"></div><div class="ctl " data-k="mid"></div><div class="ctl " data-k="presence"></div><div class="ctl " data-k="air"></div></div></section>
+        <section><h2>Stereo image</h2><div><div class="ctl " data-k="width"></div></div></section>
+      </div>
+      <div id="fix" hidden>
+        <div class="pick"><div><label for="ill">What is it?</label><div class="row"><select id="ill"></select></div><small id="illHint"></small></div></div>
+        <label class="lamp"><input type="checkbox" id="rClip"><span>Fix clipping</span></label><div class="ctl" data-k="crackle"></div><div class="ctl" data-k="hiss"></div>
+        <div class="pick"><div><label for="hum">Mains hum</label><div class="row"><select id="hum"><option value="0">Off</option><option value="60">60 Hz (Americas)</option><option value="50">50 Hz (Europe, Asia)</option></select></div><small>A steady low buzz</small></div></div>
+        <div id="fixGo"><button id="clean" class="primary"></button><button id="unclean">Remove clean-up</button><p id="fixText" role="status"></p></div>
+      </div>
+      <div id="booth" hidden>
+        <div id="lift"><div><h2 id="liftHead"></h2><p id="liftText"></p></div><button id="liftGo" class="primary"></button></div>
+        <div id="vox" hidden>
+          <label class="lamp"><input type="checkbox" id="vOn"><span>Booth on</span></label>
+          <div id="picks"><div class="pick"><div class="pic" id="micPic"></div><div><label for="mic">Microphone</label><div class="row"><button id="micPrev" aria-label="Previous microphone">◀</button><select id="mic"></select><button id="micNext" aria-label="Next microphone">▶</button></div><small id="micHint"></small></div></div><div class="pick"><div class="pic" id="prePic"></div><div><label for="pre">Preamp</label><div class="row"><button id="prePrev" aria-label="Previous preamp">◀</button><select id="pre"></select><button id="preNext" aria-label="Next preamp">▶</button></div><small id="preHint"></small></div></div></div>
+          <div class="ctl" data-k="amount"></div><div class="ctl" data-k="drive"></div><div class="ctl" data-k="level"></div>
+          <label class="lamp"><input type="checkbox" id="solo"><span>Vocal only</span></label>
+        </div>
+        <div id="mixer" hidden><div class="strip" data-s="vocal"><canvas role="img" aria-label="Vocals level"></canvas><div class="ctl" data-k="m_vocal"></div><div class="ms"><button class="mute" aria-pressed="false" aria-label="Mute vocals">Mute</button><button class="solo" aria-pressed="false" aria-label="Solo vocals">Solo</button><button class="shape">EQ</button></div></div><div class="strip" data-s="drums"><canvas role="img" aria-label="Drums level"></canvas><div class="ctl" data-k="m_drums"></div><div class="ms"><button class="mute" aria-pressed="false" aria-label="Mute drums">Mute</button><button class="solo" aria-pressed="false" aria-label="Solo drums">Solo</button><button class="shape">EQ</button></div></div><div class="strip" data-s="bass"><canvas role="img" aria-label="Bass level"></canvas><div class="ctl" data-k="m_bass"></div><div class="ms"><button class="mute" aria-pressed="false" aria-label="Mute bass">Mute</button><button class="solo" aria-pressed="false" aria-label="Solo bass">Solo</button><button class="shape">EQ</button></div></div><div class="strip" data-s="other"><canvas role="img" aria-label="Everything else level"></canvas><div class="ctl" data-k="m_other"></div><div class="ms"><button class="mute" aria-pressed="false" aria-label="Mute everything else">Mute</button><button class="solo" aria-pressed="false" aria-label="Solo everything else">Solo</button><button class="shape">EQ</button></div></div></div>
+        <div id="shaper" hidden><div id="shapeHead"><button id="shapeBack">‹ Mixer</button><strong id="shapeName"></strong><div class="row"><button id="shapePrev" aria-label="Previous stem">◀</button><button id="shapeNext" aria-label="Next stem">▶</button></div></div><div class="ctl" data-k="s_low"></div><div class="ctl" data-k="s_mid"></div><div class="ctl" data-k="s_high"></div><div class="ctl" data-k="s_punch"></div><button id="shapeFlat">Reset this stem</button></div>
+        <div id="fxp" hidden>
+          <label class="lamp"><input type="checkbox" id="fOn"><span>Effects on</span></label>
+          <div class="pick"><div><label for="kind">Starting point</label><div class="row"><button id="kindPrev" aria-label="Previous starting point">◀</button><select id="kind"></select><button id="kindNext" aria-label="Next starting point">▶</button></div><small id="kindHint"></small></div></div>
+          <div class="ctl" data-k="deess"></div><div class="ctl" data-k="comp"></div><div class="ctl" data-k="verb"></div><div class="ctl" data-k="size"></div><div class="ctl" data-k="echo"></div><div class="ctl" data-k="time"></div><div class="ctl" data-k="dbl"></div><div class="ctl" data-k="body"></div>
+          <label class="lamp"><input type="checkbox" id="solo2"><span>Vocal only</span></label>
+        </div>
+      </div>
+      <div id="foot"><label for="style">Preset</label><button id="prev" aria-label="Previous preset">◀</button><select id="style"></select><button id="next" aria-label="Next preset">▶</button><button id="keep">Save preset</button><button id="forget" hidden>Delete preset</button>
+        <div class="seg" role="group" aria-label="Adjustments apply to"><button id="sAlbum" aria-pressed="true">Whole album</button><button id="sTrack" aria-pressed="false">This song</button></div><button id="reset">Undo my changes</button></div>
+    </div>
+    <p id="note"></p>
+  </section>
+</main>
+<section id="decks" aria-label="Turntables" hidden></section>
+<dialog id="phoneBox"><h2>Scratch with your phone</h2><p>Slide on the record to scratch, or tap it for a stab. The sound comes from this computer.</p><div id="ways" class="seg" role="group" aria-label="Connection"></div><p id="wayHint"></p><div id="qr"></div><code id="phoneUrl"></code><p id="phoneSay" role="status"></p><section id="wall" hidden><p>If the page will not load on the phone, this computer’s firewall is blocking it. Run this once in a terminal:</p><code id="wallCmd"></code></section><div><button id="phoneOff">Disconnect phones</button><button id="phoneDone" class="primary">Done</button></div></dialog>
+<dialog id="splitter"><h2>Split into songs</h2><p id="splitText" role="status"></p><canvas id="splitWave" aria-hidden="true"></canvas>
+<ol id="songs"></ol><div class="splitFoot"><button id="splitAdd">Add a song start</button><button id="splitPaste">Paste a track list</button><span></span><button id="splitCancel">Cancel</button><button id="splitGo" class="primary"></button></div>
+<div id="pasteBox" hidden><textarea id="pasteText" rows="7" aria-label="Track list" placeholder="One song per line. Times are optional:&#10;0:00 First song&#10;3:29 Second song"></textarea><button id="pasteUse">Use this list</button></div></dialog>
+<dialog id="ask"><form method="dialog"><h2 id="askTitle"></h2><p id="askText"></p><input id="askName" maxlength="40" aria-labelledby="askTitle" autocomplete="off"><div><button value="" formnovalidate>Cancel</button><button value="ok" id="askOk" class="primary"></button></div></form></dialog>
+<script type="module" src="app.js"></script></body></html>
