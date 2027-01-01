@@ -18,6 +18,7 @@ const scratch = async name => { // slides down on the left record
   assert.ok(turned > 0.24 && turned < 0.42, `${name}: turned ${turned.toFixed(3)} in ${moves.length} moves`); console.log(name, 'works: the record turned', turned.toFixed(3), 's in', moves.length, 'moves');
 };
 try {
+  sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); // other programs on a slow emulator; a crash of ours is checked at the end
   sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // Android's one-time full screen notice would cover the records
   await computer(); adb('install', '-r', apk); sh('am', 'start', '-n', ID + '/.MainActivity'); await z(4000); shot('1-welcome'); sh('am', 'force-stop', ID);
   sh('am', 'start', '-n', ID + '/.MainActivity', '--es', 'pair', `'${links[0].url}'`); await until(() => phones === 1, 'pairing'); await z(2500); shot('2-turntables'); await scratch('Pairing');
