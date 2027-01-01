@@ -1,6 +1,6 @@
 """Splits songs into stems with Demucs. Reads one JSON job per line on stdin,
 writes JSON progress and results on stdout. Works through long files a minute at a time."""
-import sys, json, os, select
+import sys, json, os, threading, queue
 import numpy as np, torch, julius
 from demucs.pretrained import get_model
 from demucs.apply import apply_model
@@ -50,10 +50,16 @@ def run(job):
         for f in files.values(): f.close()
     say(key=job["key"], ok={"device": dev})
 
+lines = queue.Queue()  # read on a thread: Windows cannot wait on a pipe with a time limit
+def listen():
+    for l in sys.stdin: lines.put(l)
+    lines.put(None)
+threading.Thread(target=listen, daemon=True).start()
+
 while True:
-    if not select.select([sys.stdin], [], [], 90)[0]: break  # idle: give the graphics memory back
-    line = sys.stdin.readline()
-    if not line: break
+    try: line = lines.get(timeout=90)
+    except queue.Empty: break  # idle: give the graphics memory back
+    if line is None: break
     job = json.loads(line)
     try: run(job)
     except Exception as e: say(key=job["key"], error=f"{type(e).__name__}: {e}")

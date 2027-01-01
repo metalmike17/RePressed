@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process'; import { writeFileSync, mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { spawnSync } from 'node:child_process'; import { writeFileSync, mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import * as D from '../public/dsp.js';
 
 // Synthetic "song": kick, bass, chords, hats, with quiet and loud parts.
@@ -19,7 +19,7 @@ const ffLoud = (L, R, fs) => { // independent check with ffmpeg's ebur128
   const d = mkdtempSync(join(tmpdir(), 'am-')), f = join(d, 'x.f32'), x = new Float32Array(L.length * 2);
   for (let i = 0; i < L.length; i++) { x[2 * i] = L[i]; x[2 * i + 1] = R[i]; }
   writeFileSync(f, new Uint8Array(x.buffer));
-  const o = execFileSync('sh', ['-c', `ffmpeg -hide_banner -nostats -f f32le -ar ${fs} -ac 2 -i "$1" -af ebur128=peak=true -f null - 2>&1`, 'sh', f]).toString();
+  const o = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-f', 'f32le', '-ar', String(fs), '-ac', '2', '-i', f, '-af', 'ebur128=peak=true', '-f', 'null', '-']).stderr.toString();
   rmSync(d, { recursive: true });
   const s = o.slice(o.lastIndexOf('Summary')); return { lufs: +/I:\s+(-?[\d.]+)/.exec(s)[1], tp: +/Peak:\s+(-?[\d.]+)/.exec(s)[1] };
 };

@@ -2,16 +2,18 @@
 import http from 'node:http'; import { spawn } from 'node:child_process'; import { randomUUID } from 'node:crypto';
 import fs from 'node:fs'; import { stemsNeeded } from './public/stems.js'; import { Worker } from 'node:worker_threads'; import { pipeline } from 'node:stream/promises'; import path from 'node:path'; import os from 'node:os'; import { createLink } from './link.js';
 
+const WIN = process.platform === 'win32', LOCAL = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+const BIN = path.join(import.meta.dirname, 'bin'); if (fs.existsSync(BIN)) process.env.PATH = BIN + path.delimiter + process.env.PATH; // the Windows download brings its own ffmpeg and uv
 const PORT = +(process.env.PORT || 4747), ROOT = path.join(import.meta.dirname, 'public');
 const OUT = process.env.ALBUM_MASTER_OUT || path.join(os.homedir(), 'Music', 'Mastered');
-const cacheRoot = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'album-master');
+const cacheRoot = path.join(process.env.XDG_CACHE_HOME || (WIN ? LOCAL : path.join(os.homedir(), '.cache')), 'album-master');
 fs.mkdirSync(cacheRoot, { recursive: true });
 for (const d of fs.readdirSync(cacheRoot)) { // leftovers from a crashed run
   const pid = /^session-(\d+)-/.exec(d)?.[1]; if (!pid) continue;
   try { process.kill(+pid, 0); } catch (e) { if (e.code === 'ESRCH') fs.rmSync(path.join(cacheRoot, d), { recursive: true, force: true }); }
 }
 const CACHE = fs.mkdtempSync(path.join(cacheRoot, `session-${process.pid}-`));
-const cleanup = () => fs.rmSync(CACHE, { recursive: true, force: true });
+const cleanup = () => { try { fs.rmSync(CACHE, { recursive: true, force: true, maxRetries: WIN ? 5 : 0 }); } catch {} }; // anything left is removed at the next start
 process.on('exit', cleanup); for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => process.exit(0));
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -21,6 +23,8 @@ const FORMATS = {
   flac16: { ext: 'flac', bits: 16, args: ['-c:a', 'flac', '-sample_fmt', 's16', '-compression_level', '8'] },
   mp3: { ext: 'mp3', bits: 24, args: ['-c:a', 'libmp3lame', '-b:a', '320k', '-id3v2_version', '3'] },
 };
+// Windows refuses to replace a file while a virus scanner or a reader still has it open, so try again for a moment.
+const rename = (a, b) => { for (let i = 0; ; i++) try { return fs.renameSync(a, b); } catch (e) { if (!WIN || i > 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); } };
 const tracks = new Map(), exportsById = new Map();
 
 const run = (cmd, args) => new Promise((ok, no) => {
@@ -28,15 +32,15 @@ const run = (cmd, args) => new Promise((ok, no) => {
   p.stdout.on('data', d => o += d); p.stderr.on('data', d => e += d); p.on('error', no);
   p.on('close', c => c ? no(new Error(e.trim().split('\n').pop() || `${cmd} failed`)) : ok(o));
 });
-const safe = s => String(s).replace(/[\/\\\0-\x1f:*?"<>|]/g, '_').replace(/^\.+/, '').trim().slice(0, 150) || 'Untitled';
+const safe = s => String(s).replace(/[\/\\\0-\x1f:*?"<>|]/g, '_').replace(/^\.+/, '').trim().slice(0, 150).replace(/[. ]+$/, '').replace(/^(con|prn|aux|nul|com\d|lpt\d)(?=\.|$)/i, '$1_') || 'Untitled'; // also safe on Windows
 const json = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
 
 // ---------- saved albums ----------
 // DATA/albums/<album>/ holds album.json (settings, written by the page) and, per song,
 // a copy of the source file plus <song>.json (format, tags and analysis, written here).
-const DATA = path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share'), 'repressed'), ALBUMS = path.join(DATA, 'albums'), PRESETS = path.join(DATA, 'presets.json');
+const DATA = path.join(process.env.XDG_DATA_HOME || (WIN ? LOCAL : path.join(os.homedir(), '.local', 'share')), 'repressed'), ALBUMS = path.join(DATA, 'albums'), PRESETS = path.join(DATA, 'presets.json');
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, albums = new Map();
-const store = (file, o) => { fs.writeFileSync(file + '.tmp', JSON.stringify(o)); fs.renameSync(file + '.tmp', file); }; // never leaves a half-written file
+const store = (file, o) => { fs.writeFileSync(file + '.tmp', JSON.stringify(o)); rename(file + '.tmp', file); }; // never leaves a half-written file
 const body = async (req, max = 1e6) => { let b = ''; for await (const d of req) { b += d; if (b.length > max) throw new Error('Too large'); } return JSON.parse(b); };
 const keep = t => { const { file, pcm, album, decoding, rawDecoding, stemDecoding, ...o } = t; store(t.file + '.json', o); };
 const publicTrack = t => { const { file, pcm, album, decoding, rawDecoding, stemDecoding, ...o } = t; return o; };
@@ -90,7 +94,7 @@ async function repair(key, t, want) {
   try {
     const num = (x, hi) => Math.min(hi, Math.max(0, Number(x) || 0)), q = want && { clip: !!want.clip, crackle: num(want.crackle, 1), hiss: num(want.hiss, 1), hum: [50, 60].includes(want.hum) ? want.hum : 0 };
     await decode(t); await decodeRaw(t); const raw = stemPcm(t, 'raw'); t.rawLufs ??= t.a?.lufs; t.rawClipped ??= t.a?.clipped;
-    if (!q || !(q.clip || q.crackle || q.hiss || q.hum)) { const tmp = t.pcm + '.new'; await fs.promises.copyFile(raw, tmp); fs.renameSync(tmp, t.pcm); delete t.repair; fs.rmSync(cleanFile(t), { force: true }); }
+    if (!q || !(q.clip || q.crackle || q.hiss || q.hum)) { const tmp = t.pcm + '.new'; await fs.promises.copyFile(raw, tmp); rename(tmp, t.pcm); delete t.repair; fs.rmSync(cleanFile(t), { force: true }); }
     else {
       const f = []; let level = null;
       if (q.clip) { level = (await work('cliplevel', trackJob(t, raw))).level; if (level) f.push(`volume=${1 / level}:precision=float`, 'aformat=s32', 'aformat=flt', 'volume=0.5:precision=float', 'adeclip=w=55:o=75:t=10', `volume=${2 * level}:precision=float`); }
@@ -106,8 +110,8 @@ async function repair(key, t, want) {
         });
         if (!tracks.has(t.id)) throw new Error('The album was removed');
         if (fs.statSync(out).size !== t.frames * 8) throw new Error('The cleaned song came out the wrong length');
-        fs.renameSync(wv, cleanFile(t)); fs.renameSync(out, t.pcm); t.repair = { ...q, clipFound: q.clip ? !!level : null };
-      } else { const tmp = t.pcm + '.new'; await fs.promises.copyFile(raw, tmp); fs.renameSync(tmp, t.pcm); delete t.repair; fs.rmSync(cleanFile(t), { force: true }); keep(t); return tell(key, { ok: { nothing: true } }); }
+        rename(wv, cleanFile(t)); rename(out, t.pcm); t.repair = { ...q, clipFound: q.clip ? !!level : null };
+      } else { const tmp = t.pcm + '.new'; await fs.promises.copyFile(raw, tmp); rename(tmp, t.pcm); delete t.repair; fs.rmSync(cleanFile(t), { force: true }); keep(t); return tell(key, { ok: { nothing: true } }); }
     }
     t.decoding = Promise.resolve(); keep(t); tell(key, { ok: { repair: t.repair || null, rawLufs: t.rawLufs, rawClipped: t.rawClipped } });
   } catch (e) { tell(key, { error: e.message }); } finally { busyInner--; }
@@ -142,7 +146,29 @@ const coverFile = t => fs.existsSync(t.file + '.cover') ? t.file + '.cover' : t.
 
 // ---------- separated stems ----------
 // Kept next to the song as FLAC, 6 dB down so loud peaks are not clipped.
-const AI = path.join(DATA, 'ai', 'venv', 'bin', 'python'), canSeparate = () => fs.existsSync(AI);
+const AIDIR = path.join(DATA, 'ai'), VENV = path.join(AIDIR, 'venv'), AI = path.join(VENV, ...(WIN ? ['Scripts', 'python.exe'] : ['bin', 'python'])), HALF = path.join(AIDIR, 'unfinished');
+const canSeparate = () => fs.existsSync(AI) && !fs.existsSync(HALF);
+const MODELS = WIN ? { HF_HOME: path.join(AIDIR, 'models'), HF_HUB_DISABLE_SYMLINKS_WARNING: '1' } : {}; // kept with the rest so uninstalling removes them
+let setup = null; // the one-time download of the separator, started from the page
+const toPages = m => { for (const p of pages) p.write(`data: ${JSON.stringify(m)}\n\n`); };
+async function installSeparator() {
+  const env = { ...process.env, UV_PYTHON_INSTALL_DIR: path.join(AIDIR, 'python'), UV_PYTHON_PREFERENCE: 'only-managed', ...MODELS };
+  const step = (text, cmd, args) => new Promise((ok, no) => {
+    setup.text = text; toPages({ setup: { text } }); let err = '';
+    const p = setup.p = spawn(cmd, args, { stdio: ['ignore', 'ignore', 'pipe'], env }); p.stderr.on('data', d => err = (err + d).slice(-4000));
+    p.on('error', e => no(e.code === 'ENOENT' ? new Error('This needs a free tool called uv. Install it from docs.astral.sh/uv, then try again') : e));
+    p.on('close', c => c ? no(new Error(err.trim().split('\n').filter(l => l.trim()).pop() || 'The download stopped')) : ok());
+  });
+  setup = { text: '' }; let error;
+  try {
+    fs.mkdirSync(AIDIR, { recursive: true }); fs.writeFileSync(HALF, '');
+    await step('Step 1 of 3: getting Python', 'uv', ['venv', '--clear', '--python', '3.12', VENV]);
+    await step('Step 2 of 3: getting the separator. This is the big one', 'uv', ['pip', 'install', '--no-cache', '--python', AI, '--torch-backend', 'auto', 'torch==2.11.0', 'demucs==4.1.0']);
+    await step('Step 3 of 3: getting the trained models', AI, ['-c', "from demucs.pretrained import get_model; get_model('htdemucs_ft')"]);
+    fs.rmSync(HALF, { force: true });
+  } catch (e) { error = e.message; console.error('Separator setup:', e.message); }
+  setup = null; toPages({ separator: canSeparate(), setup: error ? { error } : null });
+}
 function decodeStem(t, part) {
   t.stemDecoding ??= {};
   return t.stemDecoding[part] ??= run('ffmpeg', ['-v', 'error', '-y', '-i', stemFile(t, part), '-af', 'volume=2:precision=float', '-ac', '2', '-ar', String(t.rate), '-f', 'f32le', stemPcm(t, part)]).catch(e => { delete t.stemDecoding[part]; throw e; });
@@ -151,7 +177,7 @@ let sep = null; const sepJobs = new Map();
 function separate(key, t, all) {
   const parts = PARTS.filter(p => !hasPart(t, p) && (all || p === 'vocal')); if (!parts.length) return tell(key, { ok: {} });
   if (!sep) {
-    const p = sep = spawn(AI, [path.join(import.meta.dirname, 'separate.py')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, HF_HUB_OFFLINE: '1' } }); let buf = '', err = '';
+    const p = sep = spawn(AI, [path.join(import.meta.dirname, 'separate.py')], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, HF_HUB_OFFLINE: '1', ...MODELS } }); let buf = '', err = '';
     p.stderr.on('data', d => err = (err + d).slice(-2000)); p.stdin.on('error', () => {});
     p.stdout.on('data', d => { buf += d; const l = buf.split('\n'); buf = l.pop(); for (const x of l) if (x) separated(JSON.parse(x)); });
     const gone = m => { if (sep === p) sep = null; for (const [k, j] of sepJobs) if (j.p === p) { sepJobs.delete(k); tell(k, { error: m }); } };
@@ -167,12 +193,12 @@ async function separated(m) {
     await Promise.all(j.parts.map(async part => {
       const tmp = stemFile(t, part) + '.tmp';
       await run('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(t.rate), '-ac', '2', '-i', stemPcm(t, part), '-af', 'volume=0.5:precision=float', '-c:a', 'flac', '-sample_fmt', 's32', '-bits_per_raw_sample', '24', '-f', 'flac', tmp]);
-      fs.renameSync(tmp, stemFile(t, part)); (t.stemDecoding ??= {})[part] = Promise.resolve();
+      rename(tmp, stemFile(t, part)); (t.stemDecoding ??= {})[part] = Promise.resolve();
     }));
     t.vocal = true; if (j.parts.includes('drums')) t.stems = true; keep(t); tell(m.key, { ok: {} });
   } catch (e) { tell(m.key, { error: e.message }); } finally { sepJobs.delete(m.key); }
 }
-process.on('exit', () => sep?.kill());
+process.on('exit', () => { sep?.kill(); setup?.p?.kill(); });
 
 async function upload(req, res, url) {
   const a = albums.get(url.searchParams.get('album')); if (!a) return json(res, 404, { error: 'This album is no longer saved' });
@@ -208,7 +234,7 @@ async function takeApi(req, res, id) {
   if (req.method === 'PUT') { await pipeline(req, fs.createWriteStream(t.file, { flags: 'a' })); return json(res, 200, {}); }
   if (req.method === 'DELETE') { takes.delete(id); fs.rmSync(t.file, { force: true }); return json(res, 200, {}); }
   const dir = path.join(OUT, 'Scratch mixes'), tmp = path.join(dir, `.unfinished-${id}.flac`); fs.mkdirSync(dir, { recursive: true });
-  try { await run('ffmpeg', ['-v', 'error', '-n', '-f', 'f32le', '-ar', String(t.rate), '-ac', '2', '-i', t.file, '-metadata', `title=${t.name}`, ...FORMATS.flac24.args, tmp]); let file = path.join(dir, t.name + '.flac'); for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${t.name} ${i}.flac`); fs.renameSync(tmp, file); json(res, 200, { file }); }
+  try { await run('ffmpeg', ['-v', 'error', '-n', '-f', 'f32le', '-ar', String(t.rate), '-ac', '2', '-i', t.file, '-metadata', `title=${t.name}`, ...FORMATS.flac24.args, tmp]); let file = path.join(dir, t.name + '.flac'); for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${t.name} ${i}.flac`); rename(tmp, file); json(res, 200, { file }); }
   finally { takes.delete(id); fs.rmSync(t.file, { force: true }); fs.rmSync(tmp, { force: true }); }
 }
 async function movesApi(req, res, id) { // the recorded hand movements of one album
@@ -267,15 +293,19 @@ async function addJob(req, res) {
 function openWindow() {
   const u = `http://localhost:${PORT}`;
   if (process.argv.includes('--open')) {
-    const brave = (process.env.PATH || '').split(':').some(d => fs.existsSync(path.join(d, 'brave')));
-    spawn(brave ? 'brave' : 'xdg-open', [brave ? `--app=${u}` : u], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
+    // A Chromium-type browser can show the page as a plain app window; otherwise use the normal browser.
+    const places = WIN ? [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], LOCAL].filter(Boolean) : (process.env.PATH || '').split(':');
+    const names = WIN ? ['BraveSoftware\\Brave-Browser\\Application\\brave.exe', 'Google\\Chrome\\Application\\chrome.exe', 'Microsoft\\Edge\\Application\\msedge.exe'] : ['brave', 'brave-browser', 'chromium', 'google-chrome-stable', 'google-chrome', 'microsoft-edge'];
+    const app = names.flatMap(n => places.map(d => path.join(d, n))).find(f => fs.existsSync(f));
+    const [cmd, arg] = app ? [app, `--app=${u}`] : [WIN ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', u];
+    spawn(cmd, [arg], { stdio: 'ignore', detached: true }).on('error', () => {}).unref();
   }
 }
 
 // Opened from the menu there is no terminal to close, so quit once the window has been gone for a while.
 let lastSeen = Date.now();
 if (process.argv.includes('--open')) setInterval(() => {
-  if (pages.size || waiting.length || sepJobs.size || busyInner || idle.length < THREADS) lastSeen = Date.now();
+  if (pages.size || waiting.length || sepJobs.size || busyInner || setup || idle.length < THREADS) lastSeen = Date.now();
   else if (Date.now() - lastSeen > 5 * 60e3) process.exit(0);
 }, 10e3);
 
@@ -305,9 +335,10 @@ http.createServer(async (req, res) => {
       }
       if (seg[1] === 'takes' && ['POST', 'PUT', 'DELETE'].includes(req.method)) return await takeApi(req, res, seg[2]);
       if (seg[1] === 'moves') return await movesApi(req, res, seg[2]);
+      if (req.method === 'POST' && seg[1] === 'separator') { if (!setup && !canSeparate()) installSeparator(); return json(res, 202, {}); }
       if (req.method === 'POST' && seg[1] === 'jobs') return await addJob(req, res);
       if (req.method === 'GET' && seg[1] === 'events') {
-        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); res.write(`data: ${JSON.stringify({ threads: THREADS, separator: canSeparate() })}\n\n`);
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); res.write(`data: ${JSON.stringify({ threads: THREADS, separator: canSeparate(), setup: setup && { text: setup.text } })}\n\n`);
         pages.add(res); res.on('close', () => pages.delete(res)); return;
       }
       return json(res, 404, { error: 'Not found' });

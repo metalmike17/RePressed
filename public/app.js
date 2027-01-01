@@ -28,7 +28,7 @@ function pump() {
   }
 }
 const events = new EventSource('/api/events');
-events.onmessage = e => { const { key, threads, ok, error, progress } = JSON.parse(e.data), m = JSON.parse(e.data); if ('separator' in m) { separator = m.separator; drawBooth(); } if (progress) { running.get(key)?.tick?.(progress); return; } if (threads) slots = threads; else if (error) fail(key, error); else { const j = running.get(key); running.delete(key); j?.ok(ok); } pump(); };
+events.onmessage = e => { const { key, threads, ok, error, progress } = JSON.parse(e.data), m = JSON.parse(e.data); if ('setup' in m) { setup = m.setup; if ('separator' in m) separator = m.separator; drawBooth(); if (!threads) return; } if (progress) { running.get(key)?.tick?.(progress); return; } if (threads) slots = threads; else if (error) fail(key, error); else { const j = running.get(key); running.delete(key); j?.ok(ok); } pump(); };
 events.onerror = () => { queue.splice(0).forEach(j => j.no(new Error('RePressed was closed'))); for (const k of [...running.keys()]) fail(k, 'RePressed was closed'); if (tracks.length) say('RePressed was closed. Start it again, then reload this page. Your work is saved.', true); };
 const job = (msg, tick) => new Promise((ok, no) => { queue.push({ msg, ok, no, tick }); pump(); });
 
@@ -175,7 +175,7 @@ for (const ks of Object.values(CTL)) for (const [k, [name, tip]] of Object.entri
 });
 
 // ---------- vocal booth ----------
-let separator = false, lifting = null, soloed = {}, albumSet = {}, tab = 'M', stemLevels = null;
+let separator = false, setup = null, lifting = null, soloed = {}, albumSet = {}, tab = 'M', stemLevels = null;
 const DEFAULTS = { voc: VOCAL_DEFAULT, mix: MIX_DEFAULT, fx: FX_DEFAULT }, part = (t, k) => ({ ...DEFAULTS[k], ...(t[k] || albumSet[k]) }), voc = t => part(t, 'voc');
 function setPart(k, o) { // one place for booth, mixer and effects changes; follows the album/song switch
   if (!cur) return; if (scope === 'album') albumSet[k] = { ...part(cur, k), ...o };
@@ -320,8 +320,8 @@ function drawBooth() {
   $('lift').hidden = ok; $('vox').hidden = !ok || tab !== 'V'; $('mixer').hidden = !ok || tab !== 'X' || !!shaping; $('shaper').hidden = !ok || tab !== 'X' || !shaping; $('fxp').hidden = !ok || tab !== 'F'; $('vox').classList.toggle('off', !v.on); $('fxp').classList.toggle('off', !f.on);
   if (!ok && tab !== 'M') {
     const n = scope === 'album' ? live().filter(t => !ready(t)).length : 1, [head, text] = PITCH[tab], split = tab === 'X';
-    $('liftHead').textContent = head; $('liftGo').hidden = !!lifting || !separator; $('liftGo').textContent = n > 1 ? (split ? `Split ${n} songs` : `Lift ${n} vocals`) : split ? 'Split the song' : 'Lift the vocal';
-    $('liftText').textContent = lifting ? `Working on “${lifting.t.title}”: ${lifting.pct}%${lifting.of > 1 ? `, song ${lifting.i} of ${lifting.of}` : ''}. You can keep working.` : separator ? `${text} You do this once per song, and everything stays on your computer.` : 'The stem separator is not installed on this computer.';
+    $('liftHead').textContent = head; $('liftGo').hidden = !!lifting || !separator && !!setup?.text; $('liftGo').textContent = !separator ? setup?.error ? 'Try again' : 'Set it up' : n > 1 ? (split ? `Split ${n} songs` : `Lift ${n} vocals`) : split ? 'Split the song' : 'Lift the vocal';
+    $('liftText').textContent = lifting ? `Working on “${lifting.t.title}”: ${lifting.pct}%${lifting.of > 1 ? `, song ${lifting.i} of ${lifting.of}` : ''}. You can keep working.` : separator ? `${text} You do this once per song, and everything stays on your computer.` : setup?.text ? `${setup.text}. You can keep working, but leave RePressed open.` : setup?.error ? `That did not work: ${setup.error}.` : 'Lifting vocals and the turntables need a one-time download: about 2 GB, or around 6 GB with an NVIDIA graphics card. After that, everything happens on your computer.';
   }
   $('decksOpen').classList.toggle('hot', !!soloed.vocal);
   $('vOn').checked = v.on; $('fOn').checked = f.on; $('solo').checked = $('solo2').checked = !!soloed.vocal;
@@ -335,6 +335,7 @@ function drawBooth() {
   $('kind').value = FX_KINDS[f.kind] ? f.kind : 'natural'; $('kindHint').textContent = kindOf(f).hint; for (const k in FT) ctl[k].draw(f[k], kindOf(f)[k] ?? 0, FT[k][2](f[k]));
 }
 $('liftGo').onclick = async () => {
+  if (!separator) { setup = { text: 'Starting' }; drawBooth(); fetch('/api/separator', { method: 'POST' }).catch(() => { setup = { error: 'RePressed is not running' }; drawBooth(); }); return; }
   if (lifting || !cur) return; const album = albumId, first = cur, all = tab === 'X', from = tab, list = (scope === 'album' ? [first, ...live().filter(t => t !== first)] : [first]).filter(t => !ready(t)); let fails = 0, why = '';
   for (const [i, t] of list.entries()) {
     const me = lifting = { t, i: i + 1, of: list.length, pct: 0 }; drawBooth();

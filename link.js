@@ -46,8 +46,9 @@ export function qr(text) {
 // ---------- pairing and relay ----------
 const SERVED = { '/': ['phone.html', 'text/html; charset=utf-8'], '/phone.js': ['phone.js', 'text/javascript'], '/platter.js': ['platter.js', 'text/javascript'], '/icon.svg': ['icon.svg', 'image/svg+xml'] };
 function places() { // a phone sharing its connection over USB, and the home network; not virtual machines or VPNs
-  const all = Object.entries(os.networkInterfaces()).flatMap(([name, l]) => l.filter(a => a.family === 'IPv4' && !a.internal).map(a => ({ name, ...a }))).filter(a => !/^(virbr|docker|br-|veth|vmnet|vbox|tun|tap|wg|tailscale|zt)/.test(a.name));
+  const all = Object.entries(os.networkInterfaces()).flatMap(([name, l]) => l.filter(a => a.family === 'IPv4' && !a.internal).map(a => ({ name, ...a }))).filter(a => !/^(virbr|docker|br-|veth|vmnet|vbox|virtualbox|vmware|tun|tap|wg|tailscale|zerotier|zt)/i.test(a.name));
   const usb = a => { try { return /^(rndis_host|ipheth|cdc_ncm|cdc_ether|cdc_eem)$/.test(path.basename(fs.readlinkSync(`/sys/class/net/${a.name}/device/driver`))); } catch { return false; } };
+  if (process.platform === 'win32') return all.sort((a, b) => /^wi-?fi/i.test(b.name) - /^wi-?fi/i.test(a.name)).slice(0, 3).map(a => ({ ...a, kind: a.name })); // Windows does not say which one is a phone
   const cable = all.find(usb), home = all.filter(a => !usb(a)).sort((a, b) => /^wl/.test(a.name) - /^wl/.test(b.name))[0]; return [cable && { kind: 'USB cable', ...cable }, home && { kind: 'Wi-Fi', ...home }].filter(Boolean);
 }
 export function createLink(root, port) {
@@ -68,7 +69,7 @@ export function createLink(root, port) {
     const all = places(); if (!all.length) throw new Error('This computer is not on a network'); let wall = false; try { wall = /^ENABLED=yes/m.test(fs.readFileSync('/etc/ufw/ufw.conf', 'utf8')); } catch {}
     for (const [at, s] of servers) if (!all.some(a => a.address === at)) { s.close(); servers.delete(at); }
     for (const a of all) if (!servers.has(a.address)) servers.set(a.address, await listen(a.address));
-    return all.map(a => { const url = `http://${a.address}:${port}/#${secret}`, mask = a.netmask.split('.').map(Number), base = a.address.split('.').map((x, i) => x & mask[i]).join('.'), bits = mask.reduce((n, b) => n + b.toString(2).replace(/0/g, '').length, 0); return { kind: a.kind, url, qr: qr(url), firewall: wall ? a.kind === 'Wi-Fi' ? `sudo ufw allow from ${base}/${bits} to any port ${port} proto tcp` : `sudo ufw allow in on ${a.name} to any port ${port} proto tcp` : null }; });
+    return all.map(a => { const url = `http://${a.address}:${port}/#${secret}`, mask = a.netmask.split('.').map(Number), base = a.address.split('.').map((x, i) => x & mask[i]).join('.'), bits = mask.reduce((n, b) => n + b.toString(2).replace(/0/g, '').length, 0); return { kind: a.kind, windows: process.platform === 'win32', url, qr: qr(url), firewall: wall ? a.kind === 'Wi-Fi' ? `sudo ufw allow from ${base}/${bits} to any port ${port} proto tcp` : `sudo ufw allow in on ${a.name} to any port ${port} proto tcp` : null }; });
   }
   return {
     attach(req, socket, head) { // the decks page on this computer

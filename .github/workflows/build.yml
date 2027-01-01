@@ -1,0 +1,65 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26 }
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - run: npm test
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the installer
+        shell: pwsh
+        run: ./windows/build.ps1 -Version ("${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}".TrimStart('v'))
+      - name: Install it like a person would
+        shell: pwsh
+        run: |
+          Start-Process dist/RePressed-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /TASKS=desktop' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\RePressed"
+          foreach ($f in "$app\bin\node.exe", "$app\bin\ffmpeg.exe", "$([Environment]::GetFolderPath('Desktop'))\RePressed.lnk", "$([Environment]::GetFolderPath('Programs'))\RePressed.lnk") { if (!(Test-Path $f)) { throw "Missing: $f" } }
+          "APP=$app" >> $env:GITHUB_ENV
+      - name: Test the installed app, vocal separator included
+        shell: pwsh
+        run: |
+          $env:REPRESSED_APP = $env:APP; $env:REPRESSED_STEMS = '1'; $env:PATH = "$env:APP\bin;$env:PATH"
+          & "$env:APP\bin\node.exe" --test (Get-ChildItem test/*.test.js).FullName; exit $LASTEXITCODE
+      - name: Open it from the desktop icon, then uninstall
+        shell: pwsh
+        run: |
+          Start-Process "$([Environment]::GetFolderPath('Desktop'))\RePressed.lnk"
+          foreach ($i in 1..30) { try { $r = Invoke-WebRequest http://localhost:4747 -UseBasicParsing; break } catch { Start-Sleep 1 } }
+          if ($r.Content -notmatch 'RePressed') { throw 'The app did not open' }
+          Start-Sleep 5
+          $w = Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '--app=http://localhost:4747' -and $_.Name -match 'edge|chrome' }; if (!$w) { throw 'No app window' }; "Window: $($w[0].Name)"
+          Get-Process node -ErrorAction SilentlyContinue | Where-Object Path -like "$env:APP*" | Stop-Process -Force; Start-Sleep 2
+          Start-Process "$env:APP\unins000.exe" '/VERYSILENT' -Wait; Start-Sleep 3
+          if (Test-Path "$env:APP\server.js") { throw 'Uninstall left the app behind' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RePressed-Windows
+          path: dist/*.*
+  release:
+    if: github.ref_type == 'tag'
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: RePressed-Windows }
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "RePressed ${GITHUB_REF_NAME#v}" --generate-notes RePressed-Setup.exe RePressed-Windows-portable.zip
+        env: { GH_TOKEN: '${{ github.token }}' }

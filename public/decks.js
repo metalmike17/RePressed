@@ -139,7 +139,7 @@ export function createDecks({ $, knob, ctl, ask, songs, album, kit, keepKit, onC
   let links = [], linkUp = false;
   function drawLink(kind) {
     const l = links.find(l => l.kind === kind); $('qr').innerHTML = `<svg viewBox="0 0 ${l.qr.size} ${l.qr.size}" role="img" aria-label="Code to scan with the phone camera"><rect width="100%" height="100%" fill="#fff"/><path d="${l.qr.path}"/></svg>`; $('phoneUrl').textContent = l.url; $('wall').hidden = !l.firewall; $('wallCmd').textContent = l.firewall || '';
-    $('ways').hidden = links.length < 2; $('ways').replaceChildren(...links.map(x => { const b = document.createElement('button'); b.textContent = x.kind; b.setAttribute('aria-pressed', x === l); b.onclick = () => drawLink(x.kind); return b; })); $('wayHint').textContent = kind === 'Wi-Fi' ? 'Put the phone on the same Wi-Fi, then scan this with its camera.' : 'With USB tethering on, scan this with the phone camera.';
+    $('ways').hidden = links.length < 2; $('ways').replaceChildren(...links.map(x => { const b = document.createElement('button'); b.textContent = x.kind; b.setAttribute('aria-pressed', x === l); b.onclick = () => drawLink(x.kind); return b; })); $('wayHint').textContent = kind === 'Wi-Fi' ? 'Put the phone on the same Wi-Fi, then scan this with its camera.' : kind === 'USB cable' ? 'With USB tethering on, scan this with the phone camera.' : 'For a phone on this network, or sharing its connection over USB. Scan this with its camera.'; if (l.windows) $('wayHint').textContent += ' If Windows asks about network access, choose Allow.';
   }
   function connect() {
     const s = ws = new Worker('linkworker.js', { type: 'module' }); s.onmessage = ({ data: m }) => {
