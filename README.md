@@ -4,6 +4,8 @@
   <a href="https://github.com/metalmike17/RePressed/releases/latest/download/RePressed-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-ff6a1f?style=for-the-badge" alt="Download for Windows" height="42"></a>
   &nbsp;
   <a href="#linux"><img src="https://img.shields.io/badge/Get_it_on_Linux-211e1b?style=for-the-badge" alt="Get it on Linux" height="42"></a>
+  &nbsp;
+  <a href="#android-the-scratch-app"><img src="https://img.shields.io/badge/Scratch_app_for_Android-211e1b?style=for-the-badge" alt="Scratch app for Android" height="42"></a>
 </p>
 
 **RePressed is a studio rack and a pair of turntables for the music you already have.** Drop in an album and it comes back mastered. Then pull the vocal out of the song, run it through a different microphone and preamp, add effects, and scratch it over the beat with your phone as the record.
@@ -56,7 +58,7 @@ De-esser, compressor, reverb, echo, a doubler for width and **Body** for thicker
 
 Two decks, a scratch mixer and the lifted vocal on its own record.
 
-- **Your phone is the vinyl.** Scan a code and slide your finger on the record. Hold the phone sideways for both decks and the mixer.
+- **Your phone is the vinyl.** Scan a code and slide your finger on the record. Hold the phone sideways for both decks and the mixer. Use any phone's browser, or the [Android app](#android-the-scratch-app).
 - **Eight pads** for scratches, drums, hooks and cue points. Baby, chirp, flare, crab, transformer and more.
 - **Echo, flanger, stutter and brake** on the paddles.
 - **Beat loops** that follow the song's own tempo.
@@ -111,6 +113,16 @@ cd RePressed
 ```
 
 </details>
+
+### Android: the Scratch app
+
+Scratch turns your phone into the record, full screen and always sideways. The sound comes from your computer, so you need RePressed 1.2 or newer running there, with the phone on the same Wi-Fi or connected by USB tethering.
+
+1. On the phone, [download the app](https://github.com/metalmike17/RePressed/releases/latest/download/RePressed-Scratch.apk) and open it. Android asks you to allow installs from your browser, because the app is not in the Play Store. It needs Android 8 or newer.
+2. On the computer, open the turntables and press **Use your phone**.
+3. In the app, press **Scan the code**.
+
+You scan once. After that the app finds your computer by itself whenever **Use your phone** is on. To unpair it, press **Disconnect phones**. The app only talks to your computer, and uses the camera only to scan the code.
 
 ### Turning on vocals and turntables
 
