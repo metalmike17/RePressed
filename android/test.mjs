@@ -17,6 +17,7 @@ const scratch = async name => { // slides down on the left record
   const moves = got.filter(m => m.t === 'move'); assert.equal(got.find(m => m.t === 'grab')?.d, 0, name + ': left record grabbed'); assert.ok(moves.length > 5, `${name}: ${moves.length} moves`); console.log(name, 'works,', moves.length, 'finger moves');
 };
 try {
+  sh('settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed'); // Android's one-time full screen notice would cover the records
   await computer(); adb('install', '-r', apk); sh('am', 'start', '-n', ID + '/.MainActivity'); await z(4000); shot('1-welcome'); sh('am', 'force-stop', ID);
   sh('am', 'start', '-n', ID + '/.MainActivity', '--es', 'pair', `'${links[0].url}'`); await until(() => phones === 1, 'pairing'); await z(2500); shot('2-turntables'); await scratch('Pairing');
   sh('am', 'force-stop', ID); await until(() => phones === 0, 'closing'); sh('am', 'start', '-n', ID + '/.MainActivity'); await until(() => phones === 1, 'opening again'); await z(1500); await scratch('Opening it again');
