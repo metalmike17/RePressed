@@ -28,7 +28,7 @@ function pump() {
   }
 }
 const events = new EventSource('/api/events');
-events.onmessage = e => { const { key, threads, ok, error, progress } = JSON.parse(e.data), m = JSON.parse(e.data); if ('setup' in m) { setup = m.setup; if ('separator' in m) separator = m.separator; drawBooth(); if (!threads) return; } if (progress) { running.get(key)?.tick?.(progress); return; } if (threads) slots = threads; else if (error) fail(key, error); else { const j = running.get(key); running.delete(key); j?.ok(ok); } pump(); };
+events.onmessage = e => { const { key, threads, ok, error, progress } = JSON.parse(e.data), m = JSON.parse(e.data); if ('setup' in m || 'separator' in m) { setup = m.setup; if ('separator' in m) separator = m.separator; drawBooth(); if (!threads) return; } if (progress) { running.get(key)?.tick?.(progress); return; } if (threads) slots = threads; else if (error) fail(key, error); else { const j = running.get(key); running.delete(key); j?.ok(ok); } pump(); };
 events.onerror = () => { queue.splice(0).forEach(j => j.no(new Error('RePressed was closed'))); for (const k of [...running.keys()]) fail(k, 'RePressed was closed'); if (tracks.length) say('RePressed was closed. Start it again, then reload this page. Your work is saved.', true); };
 const job = (msg, tick) => new Promise((ok, no) => { queue.push({ msg, ok, no, tick }); pump(); });
 
