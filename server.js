@@ -163,7 +163,7 @@ async function installSeparator() {
   try {
     fs.mkdirSync(AIDIR, { recursive: true }); fs.writeFileSync(HALF, '');
     await step('Step 1 of 3: getting Python', 'uv', ['venv', '--clear', '--python', '3.12', VENV]);
-    await step('Step 2 of 3: getting the separator. This is the big one', 'uv', ['pip', 'install', '--no-cache', '--python', AI, '--torch-backend', 'auto', 'torch==2.11.0', 'demucs==4.1.0']);
+    await step('Step 2 of 3: getting the separator. This is the big one', 'uv', ['pip', 'install', '--no-cache', '--python', AI, '--torch-backend', 'auto', 'torch==2.11.0', 'numpy==2.6.0', 'demucs==4.1.0']);
     await step('Step 3 of 3: getting the trained models', AI, ['-c', "from demucs.pretrained import get_model; get_model('htdemucs_ft')"]);
     fs.rmSync(HALF, { force: true });
   } catch (e) { error = e.message; console.error('Separator setup:', e.message); }
