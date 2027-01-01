@@ -2,7 +2,7 @@
 
 - Needs Node 22 or newer and ffmpeg. Start: `./start.sh`, or `node server.js --open` (opens http://localhost:4747)
 - Test: `npm test`. With `REPRESSED_STEMS=1` it also installs the separator and lifts a vocal.
-- Windows download: `windows/build.ps1` makes the installer, and GitHub builds and tests it on every push. A tag such as `v1.0.0` publishes it.
+- Downloads: `windows/build.ps1` and `linux/build.sh` make them, and GitHub builds and tests them on every push. A tag such as `v1.0.0` publishes them.
 - Masters go to `~/Music/Mastered/<album>`. Originals are never modified and exports never overwrite.
 
 `public/dsp.js` is the mastering engine, shared by live preview (`worklet.js`), analysis and export (`jobs.js`, in background threads) and tests.

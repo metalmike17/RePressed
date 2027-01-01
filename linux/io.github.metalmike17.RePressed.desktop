@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RePressed
+GenericName=Album Mastering
+Comment=Master an album, swap the mic on a finished vocal, and scratch it
+Exec=repressed
+Icon=io.github.metalmike17.RePressed
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=master;mastering;album;vinyl;scratch;dj;vocal;

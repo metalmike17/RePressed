@@ -89,6 +89,19 @@ Prefer not to install? [Get the portable zip](https://github.com/metalmike17/ReP
 
 ### Linux
 
+Pick one. They are for 64-bit Intel and AMD computers, and bring everything they need.
+
+| Download | How to open it |
+|---|---|
+| [**AppImage**](https://github.com/metalmike17/RePressed/releases/latest/download/RePressed-x86_64.AppImage), for any Linux | Allow it to run in its file properties, then double-click it |
+| [**Flatpak**](https://github.com/metalmike17/RePressed/releases/latest/download/RePressed.flatpak) | `flatpak install --user RePressed.flatpak` |
+| [**.deb**](https://github.com/metalmike17/RePressed/releases/latest/download/repressed_amd64.deb), for Ubuntu, Debian and Mint | `sudo apt install ./repressed_amd64.deb` |
+| [**Tarball**](https://github.com/metalmike17/RePressed/releases/latest/download/RePressed-Linux-x86_64.tar.xz) | Unpack it and run `./repressed` |
+
+RePressed opens in Brave, Chrome, Chromium or Edge as its own window, or in your usual browser.
+
+<details><summary>Run it from the source code</summary>
+
 You need [Node.js](https://nodejs.org) 22 or newer, ffmpeg, and [uv](https://docs.astral.sh/uv/) for lifting vocals.
 
 ```sh
@@ -96,6 +109,8 @@ git clone https://github.com/metalmike17/RePressed.git
 cd RePressed
 ./start.sh
 ```
+
+</details>
 
 ### Turning on vocals and turntables
 

@@ -52,14 +52,50 @@ jobs:
         with:
           name: RePressed-Windows
           path: dist/*.*
+  linux-downloads:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get Flatpak
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08
+      - name: Build the downloads
+        run: linux/build.sh "$([ "$GITHUB_REF_TYPE" = tag ] && echo "${GITHUB_REF_NAME#v}" || echo 0.0.0)"
+      - name: Test the tarball, vocal separator included
+        run: |
+          mkdir t && tar xf dist/RePressed-Linux-x86_64.tar.xz -C t && export REPRESSED_APP=$PWD/t/RePressed REPRESSED_STEMS=1 PATH=$PWD/t/RePressed/bin:$PATH
+          node --test test/*.test.js
+      - name: Open the AppImage, the .deb and the Flatpak
+        run: |
+          check() { # name, command...: starts it, looks at the page, drops a song in, stops it
+            n=$1; shift; "$@" > out.log 2>&1 & for i in $(seq 40); do curl -fs localhost:4747 | grep -q RePressed && break; sleep 1; done
+            curl -fs localhost:4747 | grep -q RePressed || { echo "$n did not open"; cat out.log; exit 1; }
+            a=$(curl -fs -XPOST localhost:4747/api/albums | jq -r .id); curl -fs --data-binary @in.wav "localhost:4747/api/tracks?album=$a&name=in.wav" | jq -e '.frames == 88200' > /dev/null || { echo "$n could not read a song"; cat out.log; exit 1; }
+            echo "$n works"; fuser -k 4747/tcp 2> /dev/null || flatpak kill io.github.metalmike17.RePressed; sleep 2
+          }
+          t/RePressed/bin/ffmpeg -v error -f lavfi -i sine=d=2:r=44100 in.wav
+          chmod +x dist/RePressed-x86_64.AppImage; check AppImage dist/RePressed-x86_64.AppImage --appimage-extract-and-run
+          sudo apt-get install -yq ./dist/repressed_amd64.deb > /dev/null; check deb repressed; sudo apt-get remove -yq repressed > /dev/null; test ! -e /usr/lib/repressed/server.js
+          flatpak install --user -y --noninteractive dist/RePressed.flatpak; check Flatpak dbus-run-session flatpak run io.github.metalmike17.RePressed
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RePressed-Linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.flatpak
+            dist/*.tar.xz
   release:
     if: github.ref_type == 'tag'
-    needs: [linux, windows]
+    needs: [linux, windows, linux-downloads]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
-        with: { name: RePressed-Windows }
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "RePressed ${GITHUB_REF_NAME#v}" --generate-notes RePressed-Setup.exe RePressed-Windows-portable.zip
+        with: { pattern: RePressed-*, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "RePressed ${GITHUB_REF_NAME#v}" --generate-notes *.exe *.zip *.AppImage *.deb *.flatpak *.tar.xz
         env: { GH_TOKEN: '${{ github.token }}' }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.metalmike17.RePressed</id>
+  <name>RePressed</name>
+  <summary>Master an album, swap the mic, scratch the vocal</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.metalmike17"><name>metalmike17</name></developer>
+  <description><p>A studio rack and a pair of turntables for the music you already have. Everything runs on your own computer.</p></description>
+  <launchable type="desktop-id">io.github.metalmike17.RePressed.desktop</launchable>
+  <url type="homepage">https://github.com/metalmike17/RePressed</url>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="@VERSION@" date="@DATE@"/></releases>
+</component>
