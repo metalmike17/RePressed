@@ -109,4 +109,6 @@ The microphones, effects, stem mixer and turntables need a one-time download. Op
 
 Want to look inside? [How RePressed works](docs/how-it-works.md). Found a problem or have an idea? [Open an issue](https://github.com/metalmike17/RePressed/issues).
 
+RePressed is free and open under the [MIT license](LICENSE).
+
 <sub>Vocal separation by [Demucs](https://github.com/adefossez/demucs). Sound files handled by [FFmpeg](https://ffmpeg.org). The album in the pictures is a made-up demo.</sub>

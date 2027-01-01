@@ -6,5 +6,6 @@
   "scripts": {
     "start": "node server.js --open",
     "test": "node --test test/*.test.js"
-  }
+  },
+  "license": "MIT"
 }
